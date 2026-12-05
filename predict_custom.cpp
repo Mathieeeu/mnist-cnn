@@ -8,14 +8,11 @@
 #include <string>
 #include <chrono>
 
-std::vector<std::vector<double>> load_matrix_from_file(const std::string& filename) {
-    std::ifstream file(filename);
-    if (!file.is_open()) {
-        throw std::runtime_error("Impossible d'ouvrir le fichier: " + filename);
-    }
+// lit 28 lignes de 28 valeurs depuis un flux : un fichier, ou l'entrée standard
+std::vector<std::vector<double>> load_matrix(std::istream& in) {
     std::vector<std::vector<double>> matrix;
     std::string line;
-    while (std::getline(file, line)) {
+    while (std::getline(in, line)) {
         std::vector<double> row;
         std::stringstream ss(line);
         double value;
@@ -32,7 +29,6 @@ std::vector<std::vector<double>> load_matrix_from_file(const std::string& filena
             matrix.push_back(row);
         }
     }
-    file.close();
     if (matrix.size() != 28) {
         throw std::runtime_error("La matrice doit avoir 28 lignes (trouvé: " + std::to_string(matrix.size()) + ")");
     }
@@ -42,6 +38,18 @@ std::vector<std::vector<double>> load_matrix_from_file(const std::string& filena
         }
     }
     return matrix;
+}
+
+// "-" ou aucun fichier : la matrice arrive sur l'entrée standard (utilisé par app.py, sans fichier temporaire)
+std::vector<std::vector<double>> load_matrix_from(const std::string& source) {
+    if (source.empty() || source == "-") {
+        return load_matrix(std::cin);
+    }
+    std::ifstream file(source);
+    if (!file.is_open()) {
+        throw std::runtime_error("Impossible d'ouvrir le fichier: " + source);
+    }
+    return load_matrix(file);
 }
 
 std::vector<double> predict_from_matrix(Network& net, const std::vector<std::vector<double>>& matrix) {
@@ -117,8 +125,9 @@ int main(int argc, char* argv[]) {
     auto start_time = std::chrono::high_resolution_clock::now();
 
     if (argc < 2 || argc > 3) {
-        std::cerr << "Usage: " << argv[0] << " <fichier_matrice.txt> [fichier_poids.bin]" << std::endl;
-        std::cerr << "\nLe fichier matrice doit contenir 28 lignes de 28 valeurs (entre 0.0 et 1.0)" << std::endl;
+        std::cerr << "Usage: " << argv[0] << " <fichier_poids.bin> [fichier_matrice.txt | -]" << std::endl;
+        std::cerr << "\nSans fichier matrice (ou avec -), la matrice est lue sur l'entree standard." << std::endl;
+        std::cerr << "La matrice contient 28 lignes de 28 valeurs (entre 0.0 et 1.0)" << std::endl;
         std::cerr << "Format: valeurs separees par des espaces ou virgules" << std::endl;
         std::cerr << "\nExemple:" << std::endl;
         std::cerr << "  0.0 0.0 0.0 0.1 0.2 ... 0.0 0.0" << std::endl;
@@ -128,14 +137,14 @@ int main(int argc, char* argv[]) {
     }
     
     std::string weights_file = argv[1];
-    std::string matrix_file = argv[2];
+    std::string matrix_file = argc == 3 ? argv[2] : "-";
     
     
-    std::cout << "Chargement de la matrice: " << matrix_file << std::endl;
+    std::cout << "Chargement de la matrice: " << (matrix_file == "-" ? "entree standard" : matrix_file) << std::endl;
     std::vector<std::vector<double>> image;
     
     try {
-        image = load_matrix_from_file(matrix_file);
+        image = load_matrix_from(matrix_file);
         std::cout << "Matrice 28x28 chargee avec succes!" << std::endl;
     } catch (const std::exception& e) {
         std::cerr << "Erreur: " << e.what() << std::endl;

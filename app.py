@@ -6,15 +6,17 @@ import re
 app = Flask(__name__)
 
 WEIGHTS_FILE = "models/mnist_cnn_weights_202512100131.bin"
-DATA_FILE = "data/custom_digit.txt"
 PREDICT_EXE = "./predict_custom"  # ou "predict_custom.exe" sur Windows
+ORIGINE_AUTORISEE = os.environ.get("MNIST_CORS_ORIGIN", "")
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-@app.route('/predict', methods=['POST'])
+@app.route('/predict', methods=['POST', 'OPTIONS'])
 def predict():
+    if request.method == 'OPTIONS':
+        return '', 204
     try:
         data = request.json
         matrix = data.get('matrix', [])
@@ -22,17 +24,11 @@ def predict():
         if len(matrix) != 28 or any(len(row) != 28 for row in matrix):
             return jsonify({'error': 'Invalid matrix size'}), 400
         
-        os.makedirs('data', exist_ok=True)
-        
-        with open(DATA_FILE, 'w') as f:
-            for row in matrix:
-                f.write(' '.join(f"{val:.1f}" for val in row) + '\n')
-        
-        cmd = [PREDICT_EXE, WEIGHTS_FILE, DATA_FILE]
-        # print(f"Executing command: {' '.join(cmd)}")
-        
+        texte = '\n'.join(' '.join(f"{float(val):.3f}" for val in row) for row in matrix) + '\n'
+
         result = subprocess.run(
-            cmd,
+            [PREDICT_EXE, WEIGHTS_FILE, '-'],
+            input=texte,
             capture_output=True,
             text=True,
             timeout=5
@@ -57,6 +53,14 @@ def predict():
         return jsonify({'error': 'Prediction timeout'}), 500
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+@app.after_request
+def cors(response):
+    if ORIGINE_AUTORISEE:
+        response.headers['Access-Control-Allow-Origin'] = ORIGINE_AUTORISEE
+        response.headers['Access-Control-Allow-Headers'] = 'Content-Type'
+        response.headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS'
+    return response
 
 def parse_probabilities(output):
     """
@@ -88,17 +92,16 @@ def parse_probabilities(output):
         return None
 
 if __name__ == '__main__':
-    os.makedirs('data', exist_ok=True)
     os.makedirs('templates', exist_ok=True)
     
     print("=" * 50)
     print("Flask Server Starting")
     print("=" * 50)
     print(f"Weights file: {WEIGHTS_FILE}")
-    print(f"Data file: {DATA_FILE}")
     print(f"Predict executable: {PREDICT_EXE}")
     print("=" * 50)
     print("Open your browser at: http://localhost:5100")
     print("=" * 50)
     
-    app.run(debug=True, host='0.0.0.0', port=5100)
+    # jamais debug=True en ligne sinon ça permet de lancer du code
+    app.run(debug=False, host='127.0.0.1', port=5100)
