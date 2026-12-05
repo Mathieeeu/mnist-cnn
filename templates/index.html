@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mathieeeu - CNN</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Un site qui detecte les chiffres</h1>
+        <!-- <p>En gros tu dessines un chiffre et le réseau de neurones te dit ce que c'est si tu sais pas bien lire (mais faut savoir écrire attention !)</p> -->
+        <div class="content">
+            <div class="canvas-section">
+                <canvas id="canvas" width="280" height="280"></canvas>
+                <button onclick="clearCanvas()">Effacer mon beau dessin</button>
+            </div>
+
+            <div class="predictions" id="predictions">
+                <!-- généré par js -->
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
